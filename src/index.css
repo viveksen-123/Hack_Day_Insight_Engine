@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  
+  --color-bg-site: #F8FAFC;
+  --color-sidebar: #FFFFFF;
+  --color-accent: #6366F1;
+  --color-accent-soft: #EEF2FF;
+  --color-accent-glow: rgba(99, 102, 241, 0.4);
+  --color-text-main: #1E293B;
+  --color-text-muted: #64748B;
+  --color-border-theme: #E2E8F0;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  
+  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+@layer base {
+  .dark {
+    --color-bg-site: #020408;
+    --color-sidebar: #050810;
+    --color-text-main: #F1F5F9;
+    --color-text-muted: #94A3B8;
+    --color-border-theme: #1E293B;
+    --color-accent-soft: rgba(99, 102, 241, 0.1);
+  }
+
+  body {
+    @apply bg-bg-site text-text-main font-sans transition-colors duration-500;
+  }
+  
+  .dark body {
+    @apply bg-bg-site text-text-main;
+  }
+
+  /* Cyber Grid Background Effect */
+  .cyber-bg {
+    @apply fixed inset-0 pointer-events-none z-[-1] overflow-hidden opacity-0 dark:opacity-100 transition-opacity duration-1000;
+  }
+
+  .cyber-grid {
+    @apply absolute inset-0;
+    background: 
+      radial-gradient(circle at 50% 50%, rgba(99, 102, 241, 0.05) 0%, transparent 80%),
+      linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px),
+      linear-gradient(0deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
+    background-size: 100% 100%, 60px 60px, 60px 60px;
+    transform: perspective(1000px) rotateX(60deg) translateY(-20%) scale(2);
+    transform-origin: top;
+    animation: grid-move 40s linear infinite;
+  }
+
+  @keyframes grid-move {
+    from { background-position: 0 0, 0 0, 0 0; }
+    to { background-position: 0 0, 0 1200px, 0 1200px; }
+  }
+
+  .neon-card {
+    @apply relative border border-border-theme dark:border-white/5 overflow-hidden transition-all duration-300;
+  }
+
+  .dark .neon-card {
+    @apply bg-[#0A0F1E]/60 backdrop-blur-md;
+  }
+
+  .dark .neon-card:hover {
+    @apply border-accent/40 shadow-[0_0_30px_rgba(99,102,241,0.15)];
+  }
+
+  .dark .bg-white {
+    @apply bg-[#0A0F1E]!;
+  }
+
+  .dark .bg-slate-50 {
+    @apply bg-[#050810]!;
+  }
+  
+  .dark .bg-accent-soft {
+    @apply bg-accent/10!;
+  }
+
+  .tech-grid {
+    background-size: 40px 40px;
+    background-image: 
+      linear-gradient(to right, var(--color-border-theme) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-border-theme) 1px, transparent 1px);
+    background-position: center center;
+  }
+
+  .dark .tech-grid {
+    background-image: 
+      linear-gradient(to right, rgba(99, 102, 241, 0.1) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(99, 102, 241, 0.1) 1px, transparent 1px);
+  }
+
+  @keyframes glow {
+    0%, 100% { filter: drop-shadow(0 0 5px var(--color-accent-glow)); }
+    50% { filter: drop-shadow(0 0 15px var(--color-accent)); }
+  }
+
+  .animate-glow {
+    animation: glow 4s ease-in-out infinite;
+  }
+
+  /* Sidebar scanning line */
+  .scanline {
+    width: 100%;
+    height: 100px;
+    background: linear-gradient(to bottom, transparent, var(--color-accent), transparent);
+    opacity: 0.15;
+    position: absolute;
+    top: -100px;
+    left: 0;
+    pointer-events: none;
+    animation: scan 5s linear infinite;
+  }
+
+  @keyframes scan {
+    0% { top: -100px; }
+    100% { top: 100%; }
+  }
+
+  /* 3D Tilt perspective */
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+}

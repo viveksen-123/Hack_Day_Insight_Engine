@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Schema Validations ---
+
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+        && data.email is string && data.email.size() <= 256
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && (!('studyGoals' in data) || (data.studyGoals is string && data.studyGoals.size() <= 10000))
+        && data.keys().hasAll(['uid', 'email']);
+    }
+
+    function isValidTopic(data) {
+      return data.userId == request.auth.uid
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 64
+        && (!('color' in data) || (data.color is string && data.color.size() <= 20))
+        && data.keys().hasAll(['userId', 'name']);
+    }
+
+    function isValidNote(data) {
+      return data.userId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 256
+        && data.type in ['text', 'pdf', 'image', 'audio', 'link', 'video']
+        && (!('content' in data) || (data.content is string && data.content.size() <= 1048576))
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 10000))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 50))
+        && (!('suggestedTopic' in data) || (data.suggestedTopic is string && data.suggestedTopic.size() <= 128))
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 2048))
+        && data.keys().hasAll(['userId', 'title', 'type']);
+    }
+
+    function isValidFlashcard(data) {
+      return data.userId == request.auth.uid
+        && data.question is string && data.question.size() <= 2000
+        && data.answer is string && data.answer.size() <= 4000
+        && data.keys().hasAll(['userId', 'noteId', 'question', 'answer']);
+    }
+
+    function isValidActivity(data) {
+      return data.userId == request.auth.uid
+        && data.type is string && data.type.size() <= 64
+        && data.keys().hasAll(['userId', 'type', 'timestamp']);
+    }
+
+    function isValidNotification(data) {
+      return data.userId == request.auth.uid
+        && data.title is string && data.title.size() <= 256
+        && data.message is string && data.message.size() <= 1024
+        && data.type in ['insight', 'update', 'reminder']
+        && data.read is bool
+        && data.keys().hasAll(['userId', 'title', 'message', 'type', 'read', 'createdAt']);
+    }
+
+    // --- Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) 
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'studyGoals', 'updatedAt']);
+    }
+
+    match /topics/{topicId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidTopic(incoming());
+      allow update: if isOwner(existing().userId) && isValidTopic(incoming())
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'color']);
+      allow delete: if isOwner(existing().userId);
+    }
+
+    match /notes/{noteId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidNote(incoming())
+                    && incoming().createdAt == request.time;
+      allow update: if isOwner(existing().userId) && isValidNote(incoming())
+                     && incoming().updatedAt == request.time
+                     && incoming().diff(existing()).affectedKeys().hasOnly([
+                       'title', 'content', 'summary', 'tags', 'topicId', 'suggestedTopic', 
+                       'updatedAt', 'mediaUrl', 'keyPoints', 'complexity'
+                      ]);
+      allow delete: if isOwner(existing().userId);
+    }
+
+    match /flashcards/{cardId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidFlashcard(incoming());
+      allow update: if isOwner(existing().userId) && isValidFlashcard(incoming())
+                     && (
+                       incoming().diff(existing()).affectedKeys().hasOnly(['question', 'answer', 'lastReviewed', 'ease', 'interval'])
+                       || incoming().diff(existing()).affectedKeys().hasOnly(['lastReviewed', 'ease', 'interval'])
+                     );
+      allow delete: if isOwner(existing().userId);
+    }
+
+    match /activity/{logId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidActivity(incoming()) && incoming().timestamp == request.time;
+      allow delete: if isOwner(existing().userId);
+    }
+
+    match /notifications/{notifId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidNotification(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner(existing().userId) && isValidNotification(incoming())
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isOwner(existing().userId);
+    }
+  }
+}
